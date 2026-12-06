@@ -47,3 +47,23 @@
 .sidebar .nav-link.active .nav-icon {
   color: #ffc107;
 }
+
+/* Formulaires : intertitres de section. */
+.arc-section-wrap { margin-bottom: .25rem; }
+.arc-section-wrap:not(:first-child) { margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid #e1e5ea; }
+.arc-section { font-size: 1rem; font-weight: 600; color: #1d2733; margin: 0; }
+.arc-section-aide { font-size: .875rem; color: #5a6573; margin: .2rem 0 0; max-width: 70ch; }
+.form-group label { font-weight: 600; font-size: .875rem; color: #1d2733; }
+.form-group .help-block { font-size: .8125rem; color: #5a6573; }
+.form-control.arc-calcule,
+.form-control.arc-calcule[readonly] { background: #f5f7f9; color: #1d2733; font-weight: 600; cursor: default; }
+
+/* Aperçus : libellés discrets, valeurs en avant. */
+.table.table-striped.mb-0:not(#crudTable) td:first-child { width: 32%; color: #5a6573; vertical-align: top; }
+.table.table-striped.mb-0:not(#crudTable) td:first-child strong { font-weight: 400; }
+.arc-liste { list-style: none; margin: 0; padding: 0; }
+.arc-liste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; padding: .3rem 0; border-bottom: 1px solid rgba(0, 0, 0, .06); }
+.arc-liste li:last-child { border-bottom: 0; }
+.arc-liste-montant { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.arc-jauge { width: 160px; height: 6px; border-radius: 3px; background: #e6ebf0; overflow: hidden; margin: .4rem 0 .35rem; }
+.arc-jauge span { display: block; height: 100%; background: #1c6b56; }

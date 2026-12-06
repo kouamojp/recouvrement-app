@@ -69,106 +69,41 @@ class RapportCrudController extends CrudController
     {
         CRUD::setValidation(RapportRequest::class);
 
-        //CRUD::setFromDb(); // fields
-
-        /**
-         * Fields can be defined using the fluent syntax or array syntax:
-         * - CRUD::field('price')->type('number');
-         * - CRUD::addField(['name' => 'price', 'type' => 'number'])); 
-         */
+        $this->champSection('portefeuille', 'Portefeuille');
         CRUD::addField([
-            'label'     => "Partenaire",
-            'type'      => 'select2_from_array',
-            'name'      => 'partenaire_id',
-            'options'   => \App\Models\Partenaire::all()->pluck('nom', '_id')->toArray(),
-            'allows_null' => false
+            'name'        => 'partenaire_id',
+            'label'       => 'Partenaire',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsPartenaires(),
+            'allows_null' => false,
+            'wrapper'     => ['class' => 'form-group col-md-6'],
+        ]);
+        $this->champMontant('montant_creance', 'Créance estimée', ['wrapper' => ['class' => 'form-group col-md-6']]);
+
+        $this->champSection('dossiers', 'Avancement des dossiers', 'Nombre de dossiers à chaque étape.');
+        $this->champCompteur('nbre_dossier_transmi', 'Transmis', 'col-md-3');
+        $this->champCompteur('nbre_dossier_actif', 'Actifs', 'col-md-3');
+        $this->champCompteur('nbre_dossier_localiser', 'Débiteurs localisés', 'col-md-3');
+        $this->champCompteur('nbre_dossier_payement', 'En paiement', 'col-md-3');
+
+        $this->champSection('actions', 'Actions menées');
+        $this->champCompteur('echange_tel', 'Échanges téléphoniques', 'col-md-4');
+        $this->champCompteur('echange_email', 'Échanges par courriel', 'col-md-4');
+        $this->champCompteur('trans_courier', 'Courriers transmis', 'col-md-4');
+        $this->champCompteur('entr_physiq', 'Entretiens physiques', 'col-md-4');
+        $this->champCompteur('negoc_en_cours', 'Négociations en cours', 'col-md-4');
+        $this->champCompteur('protocol_signe', 'Protocoles signés', 'col-md-4');
+
+        $this->champSection('appreciation', 'Appréciation');
+        CRUD::addField([
+            'name'       => 'commentaire',
+            'label'      => 'Appréciation du débiteur',
+            'type'       => 'textarea',
+            'attributes' => ['rows' => 4],
+            'wrapper'    => ['class' => 'form-group col-12'],
         ]);
 
-        CRUD::addField([ 
-            'label' => 'M. estimatif creance',
-            'name' => 'montant_creance', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'N.dossiers transmis',
-            'name' => 'nbre_dossier_transmi', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'N.dossiers actifs',
-            'name' => 'nbre_dossier_actif', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-           'label' => 'N.dossiers localisés',
-           'name' => 'nbre_dossier_localiser', 
-           'type' => 'number'
-       ]);
-
-        CRUD::addField([ 
-            'label' => 'N.Entretien Physique',
-            'name' => 'entr_physiq', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'N.Transmission courier',
-            'name' => 'trans_courier', 
-            'type' => 'number'
-        ]);
-        CRUD::addField([ 
-            'label' => 'Negociation en cours',
-            'name' => 'negoc_en_cours', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'Protocol signé',
-            'name' => 'protocol_signe', 
-            'type' => 'number'
-        ]);
-        CRUD::addField([ 
-           'label' => 'N.dossiers en payement',
-           'name' => 'nbre_dossier_payement', 
-           'type' => 'number'
-       ]);
-
-        CRUD::addField([ 
-            'label' => 'Echange telephonique',
-            'name' => 'echange_tel', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'Echange mail',
-            'name' => 'echange_email', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'Appreciation débiteur',
-            'name' => 'commentaire', 
-            'type' => 'textarea'
-        ]);
-
-
-        $this->crud->replaceSaveActions(
-            [
-                'name' => 'Enregistrer',
-                'visible' => function($crud) {
-                    return true;
-                },
-                'redirect' => function($crud, $request, $itemId) {
-                    return $crud->route;
-                },
-            ],
-        );
-
-
-
+        $this->enregistrerEtRevenir();
     }
 
     /**

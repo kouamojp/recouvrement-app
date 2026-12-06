@@ -96,35 +96,29 @@ class DetteCrudController extends CrudController
     {
         CRUD::setValidation(DetteRequest::class);
 
-       // CRUD::setFromDb(); // fields
-
-        /**
-         * Fields can be defined using the fluent syntax or array syntax:
-         * - CRUD::field('price')->type('number');
-         * - CRUD::addField(['name' => 'price', 'type' => 'number'])); 
-         */
-
-        CRUD::addField([ 
-            'name' => 'intitule', 
-            'type' => 'text'
+        $this->champSection('dossier', 'Dossier');
+        CRUD::addField([
+            'name'        => 'debiteur_id',
+            'label'       => 'Débiteur',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsDebiteurs(),
+            'allows_null' => false,
+            'wrapper'     => ['class' => 'form-group col-md-6'],
         ]);
         CRUD::addField([
-            'label' => 'M.reclamé',
-            'name' => 'montant_reclame',
-            'type' => 'number'
+            'name'        => 'partenaire_id',
+            'label'       => 'Partenaire créancier',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsPartenaires(),
+            'allows_null' => false,
+            'wrapper'     => ['class' => 'form-group col-md-6'],
         ]);
+        $this->champTexte('intitule', 'Intitulé', 'col-12', ['attributes' => ['placeholder' => 'Facture impayée, loyer arriéré…']]);
 
-        CRUD::addField([
-            'label' => 'M.reconnu',
-            'name' => 'montant_reconnu',
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([
-            'label' => 'M.versé',
-            'name' => 'montant_verse',
-            'type' => 'number'
-        ]);
+        $this->champSection('montants', 'Montants', 'Le reste dû se calcule à partir du montant reconnu et du montant déjà versé.');
+        $this->champMontant('montant_reclame', 'Montant réclamé', ['hint' => 'Ce que le partenaire réclame.']);
+        $this->champMontant('montant_reconnu', 'Montant reconnu', ['hint' => 'Ce que le débiteur reconnaît devoir.']);
+        $this->champMontant('montant_verse', 'Montant déjà versé');
 
         $this->crud->addField([
             'name' => 'script',
@@ -135,7 +129,6 @@ class DetteCrudController extends CrudController
                     let b = parseInt(document.querySelector("[name=montant_verse]").value) || 0;
                     document.querySelector("[name=solde]").value = a - b;
                 }
-        
                 document.addEventListener("DOMContentLoaded", function() {
                     const a = document.querySelector("[name=montant_reconnu]");
                     const b = document.querySelector("[name=montant_verse]");
@@ -145,62 +138,30 @@ class DetteCrudController extends CrudController
                     }
                     updateSolde();
                 });
-            </script>'
+            </script>',
+            'wrapper' => ['class' => 'd-none'],
         ]);
-        
 
+        $this->champMontant('solde', 'Reste dû', [
+            'attributes' => ['readonly' => 'readonly', 'tabindex' => '-1', 'class' => 'form-control arc-calcule'],
+            'hint'       => 'Calculé automatiquement.',
+        ]);
+
+        $this->champSection('echeances', 'Échéances');
         CRUD::addField([
-            'name' => 'solde',
-            'type' => 'number',
-            'attributes' => [
-                'readonly' => 'readonly',
-                'style' => 'background-color: #e9ecef; cursor: not-allowed;'
-            ],
-            'hint' => 'Calculé automatiquement : Montant reconnu - Montant versé'
+            'name'    => 'date_echeance_mensuelle',
+            'label'   => 'Prochaine échéance mensuelle',
+            'type'    => 'date',
+            'wrapper' => ['class' => 'form-group col-md-4'],
         ]);
-
         CRUD::addField([
-            'label' => 'Date dernier versement',
-            'name' => 'dernier_versement',
-            'type' => 'date'
+            'name'    => 'dernier_versement',
+            'label'   => 'Date du dernier versement',
+            'type'    => 'date',
+            'wrapper' => ['class' => 'form-group col-md-4'],
         ]);
 
-        CRUD::addField([
-            'label' => 'Date echeance mensuelle',
-            'name' => 'date_echeance_mensuelle',
-            'type' => 'date'
-        ]);
-
-
-
-        CRUD::addField([
-            'label'     => "Débiteur",
-            'type'      => 'select2_from_array',
-            'name'      => 'debiteur_id',
-            'options'   => \App\Models\Debiteur::all()->pluck('societe_debitrice', '_id')->toArray(),
-            'allows_null' => false
-        ]);
-
-        CRUD::addField([
-            'label'     => "Partenaire",
-            'type'      => 'select2_from_array',
-            'name'      => 'partenaire_id',
-            'options'   => \App\Models\Partenaire::all()->pluck('nom', '_id')->toArray(),
-            'allows_null' => false
-        ]);
-
-
-        $this->crud->replaceSaveActions(
-            [
-                'name' => 'Enregistrer',
-                'visible' => function($crud) {
-                    return true;
-                },
-                'redirect' => function($crud, $request, $itemId) {
-                    return $crud->route;
-                },
-            ],
-        );
+        $this->enregistrerEtRevenir();
     }
 
     /**
@@ -250,7 +211,7 @@ class DetteCrudController extends CrudController
 
         CRUD::addColumn([
             'name' => 'partenaire_id',
-            'label' => 'Partenaire',
+            'label' => 'Partenaire créancier',
             'type' => 'closure',
             'escaped' => true,
             'function' => function ($entry) {
@@ -270,5 +231,33 @@ class DetteCrudController extends CrudController
         $this->colonneMontant('solde', 'Reste dû', ['suffix' => ' FCFA']);
         CRUD::addColumn(['name' => 'dernier_versement', 'type' => 'date', 'label' => 'Dernier versement']);
         $this->colonneEcheance('date_echeance_mensuelle', 'Échéance mensuelle');
+
+        $this->ligneApercu('recouvrement', 'Recouvré', function ($entry) {
+            $reconnu = \App\Support\Montants::versEntier($entry->montant_reconnu);
+            $verse = \App\Support\Montants::versEntier($entry->montant_verse);
+            $taux = $reconnu > 0 ? min(100, round($verse / $reconnu * 100)) : 0;
+
+            return '<div class="arc-jauge" aria-hidden="true"><span style="width:' . $taux . '%"></span></div>'
+                . $taux . "\u{00A0}% du montant reconnu";
+        });
+        $this->ligneApercu('recus', 'Reçus', function ($entry) {
+            $recus = \App\Models\Recu::where('dette_id', (string) $entry->getKey())->orderBy('date', 'desc')->get();
+
+            if ($recus->isEmpty()) {
+                return '<span class="text-muted">Aucun reçu enregistré</span>';
+            }
+
+            return '<ul class="arc-liste">' . $recus->map(function ($r) {
+                try {
+                    $date = \Carbon\Carbon::parse((string) $r->date)->locale(app()->getLocale())->isoFormat('D MMM YYYY');
+                } catch (\Exception $e) {
+                    $date = (string) $r->date;
+                }
+
+                return '<li><a href="' . e(backpack_url('recu/' . $r->getKey() . '/show')) . '">' . e($date) . '</a>'
+                    . ' <span class="text-muted">' . e(\App\Models\Paiement::libelleMoyen($r->mode)) . '</span>'
+                    . '<span class="arc-liste-montant">' . self::formaterMontant($r->montant) . ' FCFA</span></li>';
+            })->implode('') . '</ul>';
+        });
     }
 }

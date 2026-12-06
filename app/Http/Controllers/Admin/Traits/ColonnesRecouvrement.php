@@ -271,4 +271,170 @@ trait ColonnesRecouvrement
             },
         ]);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Formulaires
+    |--------------------------------------------------------------------------
+    */
+
+    /** Intertitre de section dans un formulaire (n'est pas enregistré). */
+    protected function champSection($cle, $titre, $aide = null)
+    {
+        CRUD::addField([
+            'name'    => 'section_' . $cle,
+            'type'    => 'custom_html',
+            'value'   => '<h3 class="arc-section">' . e($titre) . '</h3>'
+                . ($aide ? '<p class="arc-section-aide">' . e($aide) . '</p>' : ''),
+            'wrapper' => ['class' => 'form-group col-12 arc-section-wrap'],
+        ]);
+    }
+
+    /** Montant en FCFA, entier positif. */
+    protected function champMontant($nom, $libelle, array $options = [])
+    {
+        CRUD::addField(array_merge([
+            'name'       => $nom,
+            'label'      => $libelle,
+            'type'       => 'number',
+            'suffix'     => 'FCFA',
+            'attributes' => ['min' => 0, 'step' => 1, 'inputmode' => 'numeric'],
+            'wrapper'    => ['class' => 'form-group col-md-4'],
+        ], $options));
+    }
+
+    /** Compteur (nombre de dossiers, d'appels…). */
+    protected function champCompteur($nom, $libelle, $colonnes = 'col-md-4', array $options = [])
+    {
+        CRUD::addField(array_merge([
+            'name'       => $nom,
+            'label'      => $libelle,
+            'type'       => 'number',
+            'attributes' => ['min' => 0, 'step' => 1, 'inputmode' => 'numeric'],
+            'wrapper'    => ['class' => 'form-group ' . $colonnes],
+        ], $options));
+    }
+
+    /** Champ texte sur une largeur donnée. */
+    protected function champTexte($nom, $libelle, $colonnes = 'col-md-6', array $options = [])
+    {
+        CRUD::addField(array_merge([
+            'name'    => $nom,
+            'label'   => $libelle,
+            'type'    => 'text',
+            'wrapper' => ['class' => 'form-group ' . $colonnes],
+        ], $options));
+    }
+
+    /** Mot de passe de l'espace en ligne, jamais prérempli. */
+    protected function champMotDePasse($colonnes = 'col-md-6')
+    {
+        CRUD::addField([
+            'name'       => 'password',
+            'label'      => 'Mot de passe',
+            'type'       => 'password',
+            'value'      => '',
+            'attributes' => ['autocomplete' => 'new-password'],
+            'hint'       => 'Au moins 8 caractères. À la modification, laissez vide pour conserver le mot de passe actuel.',
+            'wrapper'    => ['class' => 'form-group ' . $colonnes],
+        ]);
+    }
+
+    protected static function optionsDebiteurs()
+    {
+        return Debiteur::all(['societe_debitrice', 'ville'])->sortBy('societe_debitrice')->mapWithKeys(function ($d) {
+            return [(string) $d->getKey() => trim($d->societe_debitrice . ($d->ville ? ' (' . $d->ville . ')' : ''))];
+        })->all();
+    }
+
+    protected static function optionsPartenaires()
+    {
+        return Partenaire::all(['nom'])->sortBy('nom')->mapWithKeys(function ($p) {
+            return [(string) $p->getKey() => (string) $p->nom];
+        })->all();
+    }
+
+    /** Les intitulés se répètent d'un débiteur à l'autre : on ajoute le débiteur. */
+    protected static function optionsDettes()
+    {
+        return Dette::all(['intitule', 'debiteur_id', 'solde', 'montant_reconnu', 'montant_verse'])->mapWithKeys(function ($d) {
+            $debiteur = self::nomDe(Debiteur::class, 'societe_debitrice', $d->debiteur_id) ?: 'Débiteur inconnu';
+
+            return [(string) $d->getKey() => $debiteur . ' : ' . $d->intitule
+                . ' (reste ' . self::formaterMontant(Montants::solde($d)) . ' FCFA)'];
+        })->sort()->all();
+    }
+
+    /** Après enregistrement, retour à la liste. */
+    protected function enregistrerEtRevenir()
+    {
+        $this->crud->replaceSaveActions([
+            'name'     => 'Enregistrer',
+            'visible'  => function ($crud) {
+                return true;
+            },
+            'redirect' => function ($crud, $request, $itemId) {
+                return $crud->route;
+            },
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Aperçus
+    |--------------------------------------------------------------------------
+    */
+
+    /** Ligne d'aperçu rendue par une fonction qui renvoie du HTML déjà échappé. */
+    protected function ligneApercu($cle, $libelle, callable $rendu)
+    {
+        CRUD::addColumn([
+            'name'     => '_' . $cle,
+            'key'      => $cle,
+            'label'    => $libelle,
+            'type'     => 'closure',
+            'escaped'  => false,
+            'function' => $rendu,
+        ]);
+    }
+
+    /** Synthèse « reste dû, n dossiers, x % recouvré » pour un axe donné. */
+    protected function ligneSynthese($axe, $libelle = 'Reste dû')
+    {
+        $this->ligneApercu('synthese', $libelle, function ($entry) use ($axe) {
+            $t = self::agregat($axe, $entry->getKey());
+
+            if ($t['dossiers'] === 0) {
+                return '<span class="text-muted">Aucune dette enregistrée</span>';
+            }
+
+            $taux = $t['reconnu'] > 0 ? round($t['verse'] / $t['reconnu'] * 100) : 0;
+
+            return '<strong>' . self::formaterMontant($t['solde']) . ' FCFA</strong>'
+                . '<small class="d-block text-muted">sur ' . self::formaterMontant($t['reconnu']) . ' FCFA reconnus, '
+                . $taux . "\u{00A0}% recouvré, " . $t['dossiers'] . ' ' . ($t['dossiers'] > 1 ? 'dossiers' : 'dossier') . '</small>';
+        });
+    }
+
+    /** Liste de dettes liées (par débiteur ou par partenaire), avec lien vers chacune. */
+    protected function ligneDettes($champ, $libelle = 'Dettes')
+    {
+        $this->ligneApercu('dettes', $libelle, function ($entry) use ($champ) {
+            $dettes = Dette::where($champ, (string) $entry->getKey())->get();
+
+            if ($dettes->isEmpty()) {
+                return '<span class="text-muted">Aucune</span>';
+            }
+
+            return '<ul class="arc-liste">' . $dettes->map(function ($d) use ($champ) {
+                $autre = $champ === 'debiteur_id'
+                    ? self::nomDe(Partenaire::class, 'nom', $d->partenaire_id)
+                    : self::nomDe(Debiteur::class, 'societe_debitrice', $d->debiteur_id);
+
+                return '<li><a href="' . e(backpack_url('dette/' . $d->getKey() . '/show')) . '">' . e($d->intitule) . '</a>'
+                    . ($autre ? ' <span class="text-muted">' . e($autre) . '</span>' : '')
+                    . '<span class="arc-liste-montant">' . self::formaterMontant(Montants::solde($d)) . ' FCFA</span></li>';
+            })->implode('') . '</ul>';
+        });
+    }
 }

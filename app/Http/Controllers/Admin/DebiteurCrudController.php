@@ -82,57 +82,14 @@ class DebiteurCrudController extends CrudController
     {
         // CRUD::setValidation(DebiteurRequest::class); // Temporairement commenté pour debug
 
-       // CRUD::setFromDb(); // fields
+        $this->champSection('societe', 'Société débitrice');
+        $this->champTexte('societe_debitrice', 'Raison sociale');
+        $this->champTexte('gerant', 'Gérant');
 
-        /**
-         * Fields can be defined using the fluent syntax or array syntax:
-         * - CRUD::field('price')->type('number');
-         * - CRUD::addField(['name' => 'price', 'type' => 'number']));
-         */
-
-        CRUD::addField([
-            'name' => 'societe_debitrice',
-            'type' => 'text',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
-
-        CRUD::addField([
-            'name' => 'gerant',
-            'type' => 'text',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
-
-        CRUD::addField([
-            'name' => 'ville',
-            'type' => 'text',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
-
-        CRUD::addField([
-            'name' => 'localisation',
-            'type' => 'text',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
-
-        CRUD::addField([
-            'name' => 'telephone',
-            'type' => 'text',
-            'wrapper' => ['class' => 'form-group col-md-12']
-        ]);
-
-        CRUD::addField([
-            'name' => 'email',
-            'type' => 'email',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
-
-        CRUD::addField([
-            'name' => 'password',
-            'type' => 'password',
-            'value' => '',
-            'hint' => 'À la modification, laissez vide pour conserver le mot de passe actuel.',
-            'wrapper' => ['class' => 'form-group col-md-6']
-        ]);
+        $this->champSection('coordonnees', 'Coordonnées');
+        $this->champTexte('ville', 'Ville', 'col-md-4');
+        $this->champTexte('localisation', 'Adresse', 'col-md-8');
+        $this->champTexte('telephone', 'Téléphone', 'col-md-6', ['attributes' => ['inputmode' => 'tel', 'placeholder' => '+237 6XX XX XX XX']]);
 
         /*
          * Rattachements aux partenaires et à l'agent.
@@ -150,53 +107,45 @@ class DebiteurCrudController extends CrudController
          * n'était jamais rattaché au débiteur — et la valeur en cours n'était
          * pas présélectionnée à la modification.
          */
-        $partenaires = \App\Models\Partenaire::all()
-            ->pluck('nom', '_id')
-            ->map(function ($nom) {
-                return (string) $nom;
-            })
-            ->toArray();
-
         $agents = \App\Models\Agent::all()
             ->pluck(null, '_id')
             ->map(function ($agent) {
                 return trim($agent->prenom . ' ' . $agent->nom);
             })
+            ->sort()
             ->toArray();
 
+        $this->champSection('suivi', 'Suivi du recouvrement');
         CRUD::addField([
-            'name' => 'partenaires',
-            'label' => 'Partenaires',
-            'type' => 'select2_from_array',
-            'options' => $partenaires,
+            'name'        => 'agent_id',
+            'label'       => 'Agent de recouvrement',
+            'type'        => 'select2_from_array',
+            'options'     => $agents,
             'allows_null' => true,
+            'hint'        => "L'agent voit ce débiteur dans son espace.",
+            'wrapper'     => ['class' => 'form-group col-md-6'],
+        ]);
+        CRUD::addField([
+            'name'            => 'partenaires',
+            'label'           => 'Partenaires créanciers',
+            'type'            => 'select2_from_array',
+            'options'         => self::optionsPartenaires(),
+            'allows_null'     => true,
             'allows_multiple' => true,
-            'wrapper' => ['class' => 'form-group col-md-6']
+            'wrapper'         => ['class' => 'form-group col-md-6'],
         ]);
 
+        $this->champSection('acces', 'Accès à l\'espace débiteur', 'Le débiteur se connecte avec ce courriel pour consulter ses dettes et régler en ligne.');
         CRUD::addField([
-            'name' => 'agent_id',
-            'label' => 'Agent de recouvrement',
-            'type' => 'select2_from_array',
-            'options' => $agents,
-            'allows_null' => true,
-            'wrapper' => ['class' => 'form-group col-md-6']
+            'name'       => 'email',
+            'label'      => 'Courriel',
+            'type'       => 'email',
+            'attributes' => ['autocomplete' => 'off'],
+            'wrapper'    => ['class' => 'form-group col-md-6'],
         ]);
+        $this->champMotDePasse();
 
-
-        $this->crud->replaceSaveActions(
-            [
-                'name' => 'Enregistrer',
-                'visible' => function($crud) {
-                    return true;
-                },
-                'redirect' => function($crud, $request, $itemId) {
-                    return $crud->route;
-                },
-            ],
-        );
-
-
+        $this->enregistrerEtRevenir();
     }
 
     /**
@@ -227,12 +176,12 @@ class DebiteurCrudController extends CrudController
         // main, comme pour l'opération List.
         CRUD::set('show.setFromDb', false);
 
-        CRUD::addColumn(['name' => 'societe_debitrice', 'type' => 'text', 'label' => 'Société Débitrice']);
+        CRUD::addColumn(['name' => 'societe_debitrice', 'type' => 'text', 'label' => 'Raison sociale']);
         CRUD::addColumn(['name' => 'gerant', 'type' => 'text', 'label' => 'Gérant']);
-        CRUD::addColumn(['name' => 'localisation', 'type' => 'text', 'label' => 'Localisation']);
         CRUD::addColumn(['name' => 'ville', 'type' => 'text', 'label' => 'Ville']);
-        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
+        CRUD::addColumn(['name' => 'localisation', 'type' => 'text', 'label' => 'Adresse']);
         CRUD::addColumn(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
+        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Courriel']);
 
         // Les relations sont stockées comme identifiants dans le document, sans
         // relation Eloquent exploitable ici : on les résout explicitement.
@@ -255,7 +204,7 @@ class DebiteurCrudController extends CrudController
 
         CRUD::addColumn([
             'name' => 'partenaires',
-            'label' => 'Partenaires',
+            'label' => 'Partenaires créanciers',
             'type' => 'closure',
             'escaped' => true,
             'function' => function ($entry) {
@@ -272,6 +221,9 @@ class DebiteurCrudController extends CrudController
                 return empty($noms) ? '—' : implode(', ', $noms);
             },
         ]);
+
+        $this->ligneSynthese('debiteur');
+        $this->ligneDettes('debiteur_id');
     }
 
     /**

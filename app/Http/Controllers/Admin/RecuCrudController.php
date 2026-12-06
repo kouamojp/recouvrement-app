@@ -81,15 +81,65 @@ class RecuCrudController extends CrudController
     {
         CRUD::setValidation(RecuRequest::class);
 
-        //CRUD::setFromDb(); // fields
+        $this->champSection('dossier', 'Dossier concerné');
+        CRUD::addField([
+            'name'        => 'debiteur_id',
+            'label'       => 'Débiteur',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsDebiteurs(),
+            'allows_null' => false,
+            'wrapper'     => ['class' => 'form-group col-md-6'],
+        ]);
+        CRUD::addField([
+            'name'        => 'partenaire_id',
+            'label'       => 'Partenaire créancier',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsPartenaires(),
+            'allows_null' => false,
+            'wrapper'     => ['class' => 'form-group col-md-6'],
+        ]);
+        CRUD::addField([
+            'name'        => 'dette_id',
+            'label'       => 'Dette',
+            'type'        => 'select2_from_array',
+            'options'     => self::optionsDettes(),
+            'allows_null' => false,
+            'hint'        => 'Chaque dette est précédée de son débiteur.',
+            'wrapper'     => ['class' => 'form-group col-12'],
+        ]);
 
-        /**
-         * Fields can be defined using the fluent syntax or array syntax:
-         * - CRUD::field('price')->type('number');
-         * - CRUD::addField(['name' => 'price', 'type' => 'number'])); 
-         */
+        $this->champSection('versement', 'Versement');
+        $this->champMontant('montant', 'Montant versé');
 
-        // Script pour générer automatiquement le bordereau
+        // Saisie libre, avec les modes déjà utilisés proposés en suggestion :
+        // une liste fermée écraserait les libellés existants à la modification.
+        $modes = \App\Models\Recu::all(['mode'])->pluck('mode')
+            ->merge(['Espèces', 'Chèque', 'Virement bancaire', 'Dépôt guichet', 'Orange Money', 'MTN MoMo'])
+            ->map(function ($mode) {
+                return trim((string) $mode);
+            })->filter()->unique()->sort()->values();
+        CRUD::addField([
+            'name'       => 'mode',
+            'label'      => 'Mode de règlement',
+            'type'       => 'text',
+            'attributes' => ['list' => 'arc-modes', 'autocomplete' => 'off'],
+            'wrapper'    => ['class' => 'form-group col-md-4'],
+        ]);
+        CRUD::addField([
+            'name'    => 'modes_suggeres',
+            'type'    => 'custom_html',
+            'value'   => '<datalist id="arc-modes">' . $modes->map(function ($m) {
+                return '<option value="' . e($m) . '">';
+            })->implode('') . '</datalist>',
+            'wrapper' => ['class' => 'd-none'],
+        ]);
+        CRUD::addField([
+            'name'    => 'date',
+            'label'   => 'Date du versement',
+            'type'    => 'date',
+            'wrapper' => ['class' => 'form-group col-md-4'],
+        ]);
+
         CRUD::addField([
             'name' => 'bordereau_script',
             'type' => 'custom_html',
@@ -102,79 +152,21 @@ class RecuCrudController extends CrudController
                     }
                     return bordereau;
                 }
-
                 document.addEventListener("DOMContentLoaded", function() {
                     const bordereauField = document.querySelector("[name=bordereau]");
                     if (bordereauField && !bordereauField.value) {
                         bordereauField.value = generateBordereau();
                     }
                 });
-            </script>'
+            </script>',
+            'wrapper' => ['class' => 'd-none'],
+        ]);
+        $this->champTexte('bordereau', 'N° de bordereau', 'col-md-4', [
+            'attributes' => ['readonly' => 'readonly', 'tabindex' => '-1', 'class' => 'form-control arc-calcule'],
+            'hint'       => 'Attribué automatiquement.',
         ]);
 
-        CRUD::addField([
-            'name' => 'bordereau',
-            'type' => 'text',
-            'attributes' => [
-                'readonly' => 'readonly',
-                'style' => 'background-color: #e9ecef; cursor: not-allowed;'
-            ],
-            'hint' => 'Généré automatiquement (14 caractères alphanumériques)'
-        ]);
-
-        CRUD::addField([
-            'name' => 'montant',
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([
-            'label' => 'Mode de payement',
-            'name' => 'mode',
-            'type' => 'text'
-        ]);
-
-        CRUD::addField([
-
-            'name' => 'date',
-            'type' => 'date'
-        ]);
-
-        CRUD::addField([
-            'label'     => "Débiteur",
-            'type'      => 'select2_from_array',
-            'name'      => 'debiteur_id',
-            'options'   => \App\Models\Debiteur::all()->pluck('societe_debitrice', '_id')->toArray(),
-            'allows_null' => false
-        ]);
-
-        CRUD::addField([
-            'label'     => "Dette",
-            'type'      => 'select2_from_array',
-            'name'      => 'dette_id',
-            'options'   => \App\Models\Dette::all()->pluck('intitule', '_id')->toArray(),
-            'allows_null' => false
-        ]);
-
-        CRUD::addField([
-            'label'     => "Partenaire",
-            'type'      => 'select2_from_array',
-            'name'      => 'partenaire_id',
-            'options'   => \App\Models\Partenaire::all()->pluck('nom', '_id')->toArray(),
-            'allows_null' => false
-        ]);
-
-
-        $this->crud->replaceSaveActions(
-            [
-                'name' => 'Enregistrer',
-                'visible' => function($crud) {
-                    return true;
-                },
-                'redirect' => function($crud, $request, $itemId) {
-                    return $crud->route;
-                },
-            ],
-        );
+        $this->enregistrerEtRevenir();
     }
 
     /**
@@ -201,10 +193,18 @@ class RecuCrudController extends CrudController
         // « Call to a member function getSchemaManager() on null ».
         CRUD::set('show.setFromDb', false);
 
-        CRUD::addColumn(['name' => 'bordereau', 'type' => 'text', 'label' => 'Bordereau']);
-        $this->colonneMontant('montant', 'Montant', ['suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'mode', 'type' => 'text', 'label' => 'Mode de règlement']);
-        CRUD::addColumn(['name' => 'date', 'type' => 'date', 'label' => 'Date']);
+        CRUD::addColumn(['name' => 'date', 'type' => 'date', 'label' => 'Date du versement']);
+        $this->colonneMontant('montant', 'Montant', ['suffix' => ' FCFA', 'wrapper' => ['element' => 'strong']]);
+        CRUD::addColumn([
+            'name'     => 'mode',
+            'type'     => 'closure',
+            'label'    => 'Mode de règlement',
+            'escaped'  => true,
+            'function' => function ($entry) {
+                return \App\Models\Paiement::libelleMoyen($entry->mode);
+            },
+        ]);
+        CRUD::addColumn(['name' => 'bordereau', 'type' => 'text', 'label' => 'N° de bordereau']);
 
         // Les relations Eloquent sont inexploitables ici (identifiants stockés en
         // chaînes dans le document) : on les résout à la main. `escaped` est
@@ -243,7 +243,7 @@ class RecuCrudController extends CrudController
 
         CRUD::addColumn([
             'name' => 'partenaire_id',
-            'label' => 'Partenaire',
+            'label' => 'Partenaire créancier',
             'type' => 'closure',
             'escaped' => true,
             'function' => function ($entry) {

@@ -72,34 +72,26 @@ class PartenaireCrudController extends CrudController
     {
         CRUD::setValidation(PartenaireRequest::class);
 
-        // CRUD::setFromDb(); // Commenté pour MongoDB
+        $this->champSection('entreprise', 'Entreprise créancière');
+        $this->champTexte('nom', 'Nom');
+        $this->champTexte('secteur', "Secteur d'activité", 'col-md-6', ['attributes' => ['placeholder' => 'Banque, BTP, Distribution…']]);
 
-        // Définir manuellement les champs pour MongoDB
-        CRUD::addField(['name' => 'nom', 'type' => 'text', 'label' => 'Nom']);
-        CRUD::addField(['name' => 'adresse', 'type' => 'text', 'label' => 'Adresse']);
-        CRUD::addField(['name' => 'ville', 'type' => 'text', 'label' => 'Ville']);
-        CRUD::addField(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
-        CRUD::addField(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
+        $this->champSection('coordonnees', 'Coordonnées');
+        $this->champTexte('ville', 'Ville', 'col-md-4');
+        $this->champTexte('adresse', 'Adresse', 'col-md-8');
+        $this->champTexte('telephone', 'Téléphone', 'col-md-6', ['attributes' => ['inputmode' => 'tel', 'placeholder' => '+237 6XX XX XX XX']]);
+
+        $this->champSection('acces', "Accès à l'espace partenaire", 'Le partenaire se connecte avec ce courriel pour suivre ses créances et le rapport des agents.');
         CRUD::addField([
-            'name'  => 'password',
-            'type'  => 'password',
-            'label' => 'Mot de passe',
-            'value' => '',
-            'hint'  => 'À la modification, laissez vide pour conserver le mot de passe actuel.',
+            'name'       => 'email',
+            'label'      => 'Courriel',
+            'type'       => 'email',
+            'attributes' => ['autocomplete' => 'off'],
+            'wrapper'    => ['class' => 'form-group col-md-6'],
         ]);
-        CRUD::addField(['name' => 'secteur', 'type' => 'text', 'label' => 'Secteur']);
-        
-        $this->crud->replaceSaveActions(
-            [
-                'name' => 'Enregistrer',
-                'visible' => function($crud) {
-                    return true;
-                },
-                'redirect' => function($crud, $request, $itemId) {
-                    return $crud->route;
-                },
-            ],
-        );
+        $this->champMotDePasse();
+
+        $this->enregistrerEtRevenir();
     }
 
     /**
@@ -128,11 +120,14 @@ class PartenaireCrudController extends CrudController
         CRUD::set('show.setFromDb', false);
 
         CRUD::addColumn(['name' => 'nom', 'type' => 'text', 'label' => 'Nom']);
-        CRUD::addColumn(['name' => 'secteur', 'type' => 'text', 'label' => 'Secteur']);
+        CRUD::addColumn(['name' => 'secteur', 'type' => 'text', 'label' => "Secteur d'activité"]);
         CRUD::addColumn(['name' => 'adresse', 'type' => 'text', 'label' => 'Adresse']);
         CRUD::addColumn(['name' => 'ville', 'type' => 'text', 'label' => 'Ville']);
         CRUD::addColumn(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
-        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
+        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Courriel']);
+
+        $this->ligneSynthese('partenaire', 'Créances en cours');
+        $this->ligneDettes('partenaire_id', 'Dettes confiées');
     }
 
     /**
