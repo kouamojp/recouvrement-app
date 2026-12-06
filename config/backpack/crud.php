@@ -37,7 +37,7 @@ return [
             // use false to never force localStorage clear. (default)
             // keep in mind: User can clear his localStorage whenever he wants.
 
-            'persistentTableDuration' => false,
+            'persistentTableDuration' => 60,
 
             // How many items should be shown by default by the Datatable?
             // This value can be overwritten on a specific CRUD by calling
