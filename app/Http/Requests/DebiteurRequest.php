@@ -42,7 +42,7 @@ class DebiteurRequest extends FormRequest
             $rules['email'][] = function ($attribute, $value, $fail) {
                 $exists = \App\Models\Debiteur::where('email', $value)->exists();
                 if ($exists) {
-                    $fail('⚠️ ALERTE DOUBLON : Un débiteur avec cet email existe déjà dans la base de données !');
+                    $fail('Un débiteur utilise déjà ce courriel.');
                 }
             };
         }
@@ -59,7 +59,7 @@ class DebiteurRequest extends FormRequest
     {
         return [
             'email' => 'adresse email',
-            'societe_debitrice' => 'société débitrice',
+            'societe_debitrice' => 'raison sociale',
         ];
     }
 

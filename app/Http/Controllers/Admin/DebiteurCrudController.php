@@ -35,7 +35,6 @@ class DebiteurCrudController extends CrudController
         CRUD::setModel(\App\Models\Debiteur::class);
         CRUD::setRoute(config('backpack.base.route_prefix') . '/debiteur');
         CRUD::setEntityNameStrings('débiteur', 'débiteurs');
-       // CRUD::setRequiredFields(DebiteurRequest::class);
         // Colonnes select commentées pour MongoDB - elles déclenchent Doctrine DBAL
     }
 
@@ -80,7 +79,7 @@ class DebiteurCrudController extends CrudController
      */
     protected function setupCreateOperation()
     {
-        // CRUD::setValidation(DebiteurRequest::class); // Temporairement commenté pour debug
+        CRUD::setValidation(DebiteurRequest::class);
 
         $this->champSection('societe', 'Société débitrice');
         $this->champTexte('societe_debitrice', 'Raison sociale');
