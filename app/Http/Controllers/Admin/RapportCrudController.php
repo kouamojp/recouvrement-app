@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\RapportRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -20,6 +21,7 @@ class RapportCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
 
     /**
      * Configure the CrudPanel object. Apply settings to all operations.
@@ -43,90 +45,16 @@ class RapportCrudController extends CrudController
      */
     protected function setupListOperation()
     {
-       // CRUD::setFromDb(); // columns
-
-        /**
-         * Columns can be defined using the fluent syntax or array syntax:
-         * - CRUD::column('price')->type('number');
-         * - CRUD::addColumn(['name' => 'price', 'type' => 'number']);
-         */
-        // Colonne select commentée pour MongoDB - elle déclenche Doctrine DBAL
-        CRUD::addColumn([
-            'label'     => "Partenaire ID",
-            'name'      => 'partenaire_id',
-            'type'      => 'text'
-        ]);
-
-
-        CRUD::addColumn([ 
-            'label' => 'M. estimatif creance',
-            'name' => 'montant_creance', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'N.dossiers transmis',
-            'name' => 'nbre_dossier_transmi', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'N.dossiers actifs',
-            'name' => 'nbre_dossier_actif', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'N.dossiers localisés',
-            'name' => 'nbre_dossier_localiser', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addField([ 
-            'label' => 'N.Entretien Physique',
-            'name' => 'entr_physiq', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'N.Transmission courier',
-            'name' => 'trans_courier', 
-            'type' => 'number'
-        ]);
-        CRUD::addColumn([ 
-            'label' => 'Negociation en cours',
-            'name' => 'negoc_en_cours', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'Protocol signé',
-            'name' => 'protocol_signe', 
-            'type' => 'number'
-        ]);
-        CRUD::addColumn([ 
-            'label' => 'N.dossiers en payement',
-            'name' => 'nbre_dossier_payement', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'Echange telephonique',
-            'name' => 'echange_tel', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([ 
-            'label' => 'Echange mail',
-            'name' => 'echange_email', 
-            'type' => 'number'
-        ]);
-
-        CRUD::addColumn([
-            'label' => 'Appreciation débiteur',
-            'name' => 'commentaire',
-            'type' => 'textarea'
-        ]);
+        // La liste garde les indicateurs d'avancement ; le détail des
+        // échanges (appels, courriels, entretiens) reste dans l'aperçu.
+        $this->colonnePartenaire();
+        $this->colonneMontant('montant_creance', 'Créance estimée (FCFA)');
+        $this->colonneMontant('nbre_dossier_transmi', 'Dossiers transmis');
+        $this->colonneMontant('nbre_dossier_actif', 'Actifs');
+        $this->colonneMontant('nbre_dossier_localiser', 'Localisés');
+        $this->colonneMontant('negoc_en_cours', 'En négociation');
+        $this->colonneMontant('protocol_signe', 'Protocoles signés');
+        $this->colonneMontant('nbre_dossier_payement', 'En paiement');
 
         $this->activerRechercheMongo();
     }
@@ -267,9 +195,7 @@ class RapportCrudController extends CrudController
         // « Call to a member function getSchemaManager() on null ».
         CRUD::set('show.setFromDb', false);
 
-        // La liste affiche l'identifiant brut du partenaire ; en aperçu on
-        // montre son nom. `escaped` est nécessaire, le type closure rend du
-        // HTML brut par défaut.
+        // `escaped` est nécessaire, le type closure rend du HTML brut par défaut.
         CRUD::addColumn([
             'name' => 'partenaire_id',
             'label' => 'Partenaire',
@@ -286,17 +212,17 @@ class RapportCrudController extends CrudController
             },
         ]);
 
-        CRUD::addColumn(['name' => 'montant_creance', 'type' => 'number', 'label' => 'M. estimatif créance', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'nbre_dossier_transmi', 'type' => 'number', 'label' => 'N.dossiers transmis']);
-        CRUD::addColumn(['name' => 'nbre_dossier_actif', 'type' => 'number', 'label' => 'N.dossiers actifs']);
-        CRUD::addColumn(['name' => 'nbre_dossier_localiser', 'type' => 'number', 'label' => 'N.dossiers localisés']);
-        CRUD::addColumn(['name' => 'nbre_dossier_payement', 'type' => 'number', 'label' => 'N.dossiers en payement']);
-        CRUD::addColumn(['name' => 'entr_physiq', 'type' => 'number', 'label' => 'N.Entretien Physique']);
-        CRUD::addColumn(['name' => 'trans_courier', 'type' => 'number', 'label' => 'N.Transmission courier']);
-        CRUD::addColumn(['name' => 'negoc_en_cours', 'type' => 'number', 'label' => 'Negociation en cours']);
-        CRUD::addColumn(['name' => 'protocol_signe', 'type' => 'number', 'label' => 'Protocol signé']);
-        CRUD::addColumn(['name' => 'echange_tel', 'type' => 'number', 'label' => 'Echange telephonique']);
-        CRUD::addColumn(['name' => 'echange_email', 'type' => 'number', 'label' => 'Echange mail']);
-        CRUD::addColumn(['name' => 'commentaire', 'type' => 'text', 'label' => 'Appreciation débiteur']);
+        $this->colonneMontant('montant_creance', 'Créance estimée', ['suffix' => ' FCFA']);
+        $this->colonneMontant('nbre_dossier_transmi', 'Dossiers transmis');
+        $this->colonneMontant('nbre_dossier_actif', 'Dossiers actifs');
+        $this->colonneMontant('nbre_dossier_localiser', 'Dossiers localisés');
+        $this->colonneMontant('nbre_dossier_payement', 'Dossiers en paiement');
+        $this->colonneMontant('entr_physiq', 'Entretiens physiques');
+        $this->colonneMontant('trans_courier', 'Courriers transmis');
+        $this->colonneMontant('negoc_en_cours', 'Négociations en cours');
+        $this->colonneMontant('protocol_signe', 'Protocoles signés');
+        $this->colonneMontant('echange_tel', 'Échanges téléphoniques');
+        $this->colonneMontant('echange_email', 'Échanges par courriel');
+        CRUD::addColumn(['name' => 'commentaire', 'type' => 'text', 'label' => 'Appréciation du débiteur']);
     }
 }

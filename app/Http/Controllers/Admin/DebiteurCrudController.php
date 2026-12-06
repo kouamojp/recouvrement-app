@@ -32,7 +32,7 @@ class DebiteurCrudController extends CrudController
     {
         CRUD::setModel(\App\Models\Debiteur::class);
         CRUD::setRoute(config('backpack.base.route_prefix') . '/debiteur');
-        CRUD::setEntityNameStrings('debiteur', 'debiteurs');
+        CRUD::setEntityNameStrings('débiteur', 'débiteurs');
        // CRUD::setRequiredFields(DebiteurRequest::class);
         // Colonnes select commentées pour MongoDB - elles déclenchent Doctrine DBAL
     }

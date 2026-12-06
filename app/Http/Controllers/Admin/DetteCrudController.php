@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\DetteRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -20,6 +21,7 @@ class DetteCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
     use \Backpack\CRUD\app\Http\Controllers\Operations\CloneOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\BulkDeleteOperation;
 
@@ -44,61 +46,45 @@ class DetteCrudController extends CrudController
      */
     protected function setupListOperation()
     {
-        //CRUD::setFromDb(); // columns
+        // Débiteur en tête : c'est ce qu'on cherche d'abord dans la liste.
+        $this->colonneDebiteur(['label' => 'Débiteur']);
+        CRUD::addColumn(['name' => 'intitule', 'type' => 'text', 'label' => 'Intitulé']);
+        $this->colonnePartenaire();
+        $this->colonneMontant('montant_reconnu', 'Reconnu (FCFA)');
 
-        /**
-         * Columns can be defined using the fluent syntax or array syntax:
-         * - CRUD::column('price')->type('number');
-         * - CRUD::addColumn(['name' => 'price', 'type' => 'number']); 
-         */
-        CRUD::addColumn([ 
-            'name' => 'intitule', 
-            'type' => 'text'
+        CRUD::addColumn([
+            'name'      => 'montant_verse',
+            'label'     => 'Versé (FCFA)',
+            'type'      => 'closure',
+            'orderable' => false,
+            'function'  => function ($entry) {
+                $reconnu = \App\Support\Montants::versEntier($entry->montant_reconnu);
+                $verse = \App\Support\Montants::versEntier($entry->montant_verse);
+                $taux = $reconnu > 0 ? round($verse / $reconnu * 100) : 0;
+
+                return self::formaterMontant($verse)
+                    . '<small class="d-block text-muted">' . $taux . "\u{00A0}% du reconnu</small>";
+            },
         ]);
 
         CRUD::addColumn([
-            'label' => 'M.reclamé',
-            'name' => 'montant_reclame',
-            'type' => 'number',
-            'suffix'     => " FCFA"
+            'name'     => 'solde',
+            'label'    => 'Reste dû (FCFA)',
+            'type'     => 'closure',
+            'orderable'  => true,
+            'orderLogic' => function ($query, $column, $sens) {
+                return $query->orderBy('solde', $sens);
+            },
+            'function' => function ($entry) {
+                return '<strong>' . self::formaterMontant(\App\Support\Montants::solde($entry)) . '</strong>';
+            },
         ]);
 
-        CRUD::addColumn([
-            'label' => 'M.reconnu',
-            'name' => 'montant_reconnu',
-            'type' => 'number',
-            'suffix'     => " FCFA"
-        ]);
-
-        CRUD::addColumn([
-            'label' => 'M.versé',
-            'name' => 'montant_verse',
-            'type' => 'number',
-            'suffix'     => " FCFA"
-        ]);
-
-        CRUD::addColumn([
-            'name' => 'solde',
-            'type' => 'number',
-            //'attribute ' => $montant_reconnu - $montant_verse,
-            'suffix'     => " FCFA"
-        ]);
-
-        CRUD::addColumn([
-            'label' => 'Date dernier versement',
-            'name' => 'dernier_versement',
-            'type' => 'date'
-        ]);
-
-        CRUD::addColumn([
-            'label' => 'Date echeance mensuelle',
-            'name' => 'date_echeance_mensuelle',
-            'type' => 'date'
-        ]);
+        $this->colonneEcheance('date_echeance_mensuelle', 'Échéance');
+        CRUD::addColumn(['name' => 'dernier_versement', 'type' => 'date', 'label' => 'Dernier versement']);
 
         $this->activerRechercheMongo();
     }
-
 
     /**
      * Define what happens when the Create operation is loaded.
@@ -278,11 +264,11 @@ class DetteCrudController extends CrudController
             },
         ]);
 
-        CRUD::addColumn(['name' => 'montant_reclame', 'type' => 'number', 'label' => 'M.réclamé', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'montant_reconnu', 'type' => 'number', 'label' => 'M.reconnu', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'montant_verse', 'type' => 'number', 'label' => 'M.versé', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'solde', 'type' => 'number', 'label' => 'Solde', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'dernier_versement', 'type' => 'date', 'label' => 'Date dernier versement']);
-        CRUD::addColumn(['name' => 'date_echeance_mensuelle', 'type' => 'date', 'label' => 'Date échéance mensuelle']);
+        $this->colonneMontant('montant_reclame', 'Montant réclamé', ['suffix' => ' FCFA']);
+        $this->colonneMontant('montant_reconnu', 'Montant reconnu', ['suffix' => ' FCFA']);
+        $this->colonneMontant('montant_verse', 'Montant versé', ['suffix' => ' FCFA']);
+        $this->colonneMontant('solde', 'Reste dû', ['suffix' => ' FCFA']);
+        CRUD::addColumn(['name' => 'dernier_versement', 'type' => 'date', 'label' => 'Dernier versement']);
+        $this->colonneEcheance('date_echeance_mensuelle', 'Échéance mensuelle');
     }
 }

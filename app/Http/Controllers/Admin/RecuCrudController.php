@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\RecuRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -20,6 +21,7 @@ class RecuCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
     use \Backpack\CRUD\app\Http\Controllers\Operations\CloneOperation;
     /**
      * Configure the CrudPanel object. Apply settings to all operations.
@@ -30,7 +32,7 @@ class RecuCrudController extends CrudController
     {
         CRUD::setModel(\App\Models\Recu::class);
         CRUD::setRoute(config('backpack.base.route_prefix') . '/recu');
-        CRUD::setEntityNameStrings('recu', 'recus');
+        CRUD::setEntityNameStrings('reçu', 'reçus');
         // Colonnes select commentées pour MongoDB - elles déclenchent Doctrine DBAL
     }
 
@@ -45,10 +47,26 @@ class RecuCrudController extends CrudController
         // CRUD::setFromDb(); // Commenté pour MongoDB
 
         // Définir manuellement les colonnes pour MongoDB
-        CRUD::addColumn(['name' => 'bordereau', 'type' => 'text', 'label' => 'Bordereau']);
-        CRUD::addColumn(['name' => 'montant', 'type' => 'number', 'label' => 'Montant', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'mode', 'type' => 'text', 'label' => 'Mode de paiement']);
         CRUD::addColumn(['name' => 'date', 'type' => 'date', 'label' => 'Date']);
+        $this->colonneDebiteur();
+        $this->colonneDette();
+        $this->colonneMontant('montant', 'Montant (FCFA)', ['wrapper' => ['element' => 'strong']]);
+        CRUD::addColumn([
+            'name'     => 'mode',
+            'type'     => 'closure',
+            'label'    => 'Mode de règlement',
+            'escaped'  => true,
+            'function' => function ($entry) {
+                return \App\Models\Paiement::libelleMoyen($entry->mode);
+            },
+            'searchLogic' => function ($query, $column, $terme) {
+                $query->orWhere('mode', 'like', '%' . $terme . '%');
+            },
+        ]);
+        CRUD::addColumn(['name' => 'bordereau', 'type' => 'text', 'label' => 'Bordereau']);
+
+        // Les reçus les plus récents d'abord.
+        CRUD::orderBy('date', 'desc');
 
         $this->activerRechercheMongo();
     }
@@ -184,8 +202,8 @@ class RecuCrudController extends CrudController
         CRUD::set('show.setFromDb', false);
 
         CRUD::addColumn(['name' => 'bordereau', 'type' => 'text', 'label' => 'Bordereau']);
-        CRUD::addColumn(['name' => 'montant', 'type' => 'number', 'label' => 'Montant', 'suffix' => ' FCFA']);
-        CRUD::addColumn(['name' => 'mode', 'type' => 'text', 'label' => 'Mode de paiement']);
+        $this->colonneMontant('montant', 'Montant', ['suffix' => ' FCFA']);
+        CRUD::addColumn(['name' => 'mode', 'type' => 'text', 'label' => 'Mode de règlement']);
         CRUD::addColumn(['name' => 'date', 'type' => 'date', 'label' => 'Date']);
 
         // Les relations Eloquent sont inexploitables ici (identifiants stockés en
