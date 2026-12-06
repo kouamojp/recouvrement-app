@@ -31,13 +31,126 @@ trait ColonnesRecouvrement
             return null;
         }
 
-        if (! isset(self::$nomsResolus[$modele])) {
-            self::$nomsResolus[$modele] = $modele::all([$champ])->mapWithKeys(function ($m) use ($champ) {
+        $cle = $modele . '.' . $champ;
+
+        if (! isset(self::$nomsResolus[$cle])) {
+            self::$nomsResolus[$cle] = $modele::all([$champ])->mapWithKeys(function ($m) use ($champ) {
                 return [(string) $m->getKey() => (string) $m->{$champ}];
             })->all();
         }
 
-        return self::$nomsResolus[$modele][(string) $id] ?? null;
+        return self::$nomsResolus[$cle][(string) $id] ?? null;
+    }
+
+    /** @var array<string, array<string, array{dossiers:int, reconnu:int, verse:int, solde:int, debiteurs:int}>> */
+    private static $agregats = [];
+
+    /**
+     * Totaux des dettes regroupés par débiteur, par partenaire ou par agent
+     * (via le débiteur suivi). Calculés une fois par requête.
+     *
+     * @param  string  $axe  debiteur | partenaire | agent
+     */
+    protected static function agregat($axe, $id)
+    {
+        if (! isset(self::$agregats[$axe])) {
+            $agentDe = [];
+            if ($axe === 'agent') {
+                foreach (Debiteur::all(['agent_id']) as $debiteur) {
+                    $agentDe[(string) $debiteur->getKey()] = (string) $debiteur->agent_id;
+                }
+            }
+
+            $totaux = [];
+            foreach (Dette::all(['debiteur_id', 'partenaire_id', 'montant_reconnu', 'montant_verse', 'solde']) as $dette) {
+                $cle = $axe === 'agent'
+                    ? ($agentDe[(string) $dette->debiteur_id] ?? '')
+                    : (string) $dette->{$axe . '_id'};
+
+                if ($cle === '') {
+                    continue;
+                }
+
+                $t = $totaux[$cle] ?? ['dossiers' => 0, 'reconnu' => 0, 'verse' => 0, 'solde' => 0, 'debiteurs' => []];
+                $t['dossiers']++;
+                $t['reconnu'] += Montants::versEntier($dette->montant_reconnu);
+                $t['verse'] += Montants::versEntier($dette->montant_verse);
+                $t['solde'] += Montants::solde($dette);
+                $t['debiteurs'][(string) $dette->debiteur_id] = true;
+                $totaux[$cle] = $t;
+            }
+
+            if ($axe === 'agent') {
+                // Un agent suit aussi des débiteurs sans dette enregistrée.
+                foreach ($agentDe as $debiteurId => $agentId) {
+                    if ($agentId === '') {
+                        continue;
+                    }
+                    $t = $totaux[$agentId] ?? ['dossiers' => 0, 'reconnu' => 0, 'verse' => 0, 'solde' => 0, 'debiteurs' => []];
+                    $t['debiteurs'][$debiteurId] = true;
+                    $totaux[$agentId] = $t;
+                }
+            }
+
+            self::$agregats[$axe] = array_map(function ($t) {
+                $t['debiteurs'] = count($t['debiteurs']);
+                return $t;
+            }, $totaux);
+        }
+
+        return self::$agregats[$axe][(string) $id]
+            ?? ['dossiers' => 0, 'reconnu' => 0, 'verse' => 0, 'solde' => 0, 'debiteurs' => 0];
+    }
+
+    /** Colonne « Encours » : reste dû, nombre de dossiers et taux de recouvrement. */
+    protected function colonneEncours($axe, $libelle = 'Reste dû (FCFA)')
+    {
+        CRUD::addColumn([
+            'name'        => '_encours',
+            'key'         => 'encours',
+            'label'       => $libelle,
+            'type'        => 'closure',
+            'orderable'   => false,
+            'searchLogic' => false,
+            'function'    => function ($entry) use ($axe) {
+                $t = self::agregat($axe, $entry->getKey());
+
+                if ($t['dossiers'] === 0) {
+                    return '<span class="text-muted">Aucune dette</span>';
+                }
+
+                $taux = $t['reconnu'] > 0 ? round($t['verse'] / $t['reconnu'] * 100) : 0;
+
+                return '<strong>' . self::formaterMontant($t['solde']) . '</strong>'
+                    . '<small class="d-block text-muted">' . $t['dossiers'] . ' ' . ($t['dossiers'] > 1 ? 'dossiers' : 'dossier')
+                    . ', ' . $taux . "\u{00A0}% recouvré</small>";
+            },
+        ]);
+    }
+
+    /** Valeur principale en gras, détail en dessous (escapés tous les deux). */
+    protected function colonneDouble($nom, $libelle, $principal, $secondaire)
+    {
+        CRUD::addColumn([
+            'name'        => $nom,
+            'label'       => $libelle,
+            'type'        => 'closure',
+            'orderable'   => true,
+            'orderLogic'  => function ($query, $column, $sens) use ($nom) {
+                return $query->orderBy($nom, $sens);
+            },
+            'searchLogic' => function ($query, $column, $terme) use ($principal, $secondaire) {
+                $query->orWhere($principal, 'like', '%' . $terme . '%')
+                    ->orWhere($secondaire, 'like', '%' . $terme . '%');
+            },
+            'function'    => function ($entry) use ($principal, $secondaire) {
+                $haut = trim((string) $entry->{$principal});
+                $bas = trim((string) $entry->{$secondaire});
+
+                return '<strong>' . e($haut !== '' ? $haut : '—') . '</strong>'
+                    . ($bas !== '' ? '<small class="d-block text-muted">' . e($bas) . '</small>' : '');
+            },
+        ]);
     }
 
     protected static function formaterMontant($valeur)

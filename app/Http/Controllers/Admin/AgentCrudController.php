@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\AgentRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -22,6 +23,7 @@ class AgentCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
 
     /**
      * Configure the CrudPanel object. Apply settings to all operations.
@@ -43,13 +45,23 @@ class AgentCrudController extends CrudController
      */
     protected function setupListOperation()
     {
-        // CRUD::setFromDb(); // Commenté pour MongoDB
-
-        // Définir manuellement les colonnes pour MongoDB
-        CRUD::addColumn(['name' => 'nom', 'type' => 'text', 'label' => 'Nom']);
-        CRUD::addColumn(['name' => 'prenom', 'type' => 'text', 'label' => 'Prénom']);
-        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
+        $this->colonneDouble('nom', 'Agent', 'nom', 'prenom');
         CRUD::addColumn(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
+        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Courriel']);
+        CRUD::addColumn([
+            'name'        => '_portefeuille',
+            'key'         => 'portefeuille',
+            'label'       => 'Débiteurs suivis',
+            'type'        => 'closure',
+            'orderable'   => false,
+            'searchLogic' => false,
+            'function'    => function ($entry) {
+                $n = self::agregat('agent', $entry->getKey())['debiteurs'];
+
+                return $n === 0 ? '<span class="text-muted">Aucun</span>' : (string) $n;
+            },
+        ]);
+        $this->colonneEncours('agent', 'Encours suivi (FCFA)');
 
         $this->activerRechercheMongo();
     }

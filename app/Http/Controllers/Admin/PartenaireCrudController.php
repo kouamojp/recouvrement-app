@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\PartenaireRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -22,6 +23,7 @@ class PartenaireCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
 
     /**
      * Configure the CrudPanel object. Apply settings to all operations.
@@ -51,13 +53,11 @@ class PartenaireCrudController extends CrudController
      */
     protected function setupListOperation()
     {
-        // CRUD::setFromDb(); // Commenté pour MongoDB
-
-        // Définir manuellement les colonnes pour MongoDB
-        CRUD::addColumn(['name' => 'nom', 'type' => 'text', 'label' => 'Nom']);
-        CRUD::addColumn(['name' => 'adresse', 'type' => 'text', 'label' => 'Adresse']);
+        $this->colonneDouble('nom', 'Partenaire', 'nom', 'secteur');
+        CRUD::addColumn(['name' => 'ville', 'type' => 'text', 'label' => 'Ville']);
         CRUD::addColumn(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
-        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
+        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Courriel']);
+        $this->colonneEncours('partenaire', 'Créances en cours (FCFA)');
 
         $this->activerRechercheMongo();
     }

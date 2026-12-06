@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Admin\Traits\ColonnesRecouvrement;
 use App\Http\Controllers\Admin\Traits\RechercheMongo;
 use App\Http\Requests\DebiteurRequest;
 use Backpack\CRUD\app\Http\Controllers\CrudController;
@@ -22,6 +23,7 @@ class DebiteurCrudController extends CrudController
     use \Backpack\CRUD\app\Http\Controllers\Operations\DeleteOperation;
     use \Backpack\CRUD\app\Http\Controllers\Operations\ShowOperation;
     use RechercheMongo;
+    use ColonnesRecouvrement;
 
     /**
      * Configure the CrudPanel object. Apply settings to all operations.
@@ -45,15 +47,27 @@ class DebiteurCrudController extends CrudController
      */
     protected function setupListOperation()
     {
-        // CRUD::setFromDb(); // Commenté pour MongoDB - ne fonctionne pas avec Doctrine DBAL
-
-        // Définir manuellement les colonnes pour MongoDB
-        CRUD::addColumn(['name' => 'societe_debitrice', 'type' => 'text', 'label' => 'Société Débitrice']);
-        CRUD::addColumn(['name' => 'gerant', 'type' => 'text', 'label' => 'Gérant']);
-        CRUD::addColumn(['name' => 'localisation', 'type' => 'text', 'label' => 'Localisation']);
+        // L'adresse complète reste dans l'aperçu : elle allonge trop les lignes.
+        $this->colonneDouble('societe_debitrice', 'Débiteur', 'societe_debitrice', 'gerant');
         CRUD::addColumn(['name' => 'ville', 'type' => 'text', 'label' => 'Ville']);
-        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Email']);
         CRUD::addColumn(['name' => 'telephone', 'type' => 'text', 'label' => 'Téléphone']);
+        CRUD::addColumn(['name' => 'email', 'type' => 'email', 'label' => 'Courriel']);
+        CRUD::addColumn([
+            'name'        => 'agent_id',
+            'key'         => 'agent_nom',
+            'label'       => 'Agent',
+            'type'        => 'closure',
+            'escaped'     => true,
+            'orderable'   => false,
+            'searchLogic' => false,
+            'function'    => function ($entry) {
+                $agent = self::nomDe(\App\Models\Agent::class, 'nom', $entry->agent_id);
+                $prenom = self::nomDe(\App\Models\Agent::class, 'prenom', $entry->agent_id);
+
+                return $agent ? trim($prenom . ' ' . $agent) : 'Non attribué';
+            },
+        ]);
+        $this->colonneEncours('debiteur');
 
         $this->activerRechercheMongo();
     }
