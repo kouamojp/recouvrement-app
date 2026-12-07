@@ -7,9 +7,11 @@ use App\Http\Resources\DebiteurResource;
 use App\Http\Resources\DetteResource;
 use App\Http\Resources\PartenaireResource;
 use App\Http\Resources\RapportResource;
+use App\Http\Resources\RecuResource;
 use App\Models\Debiteur;
 use App\Models\Dette;
 use App\Models\Rapport;
+use App\Models\Recu;
 use App\Support\Montants;
 
 /**
@@ -70,6 +72,38 @@ class PartenaireController extends Controller
         $synthese['nombre_debiteurs'] = $this->debiteursDuPartenaire()->count();
 
         return response()->json($synthese);
+    }
+
+    /**
+     * GET /api/partenaire/me/recus
+     *
+     * Versements reçus sur les créances du partenaire, du plus récent au plus
+     * ancien. Un débiteur peut devoir à plusieurs partenaires : seuls les reçus
+     * qui concernent celui-ci sont rendus, qu'ils le désignent directement ou
+     * qu'ils portent sur l'une de ses dettes.
+     */
+    public function recus()
+    {
+        $id = $this->identifiant();
+
+        $idsDettes = $this->dettesDuPartenaire()
+            ->map(function ($dette) {
+                return (string) $dette->_id;
+            })
+            ->all();
+
+        $recus = Recu::where(function ($requete) use ($id, $idsDettes) {
+            $requete->where('partenaire_id', $id);
+
+            if (! empty($idsDettes)) {
+                $requete->orWhereIn('dette_id', $idsDettes);
+            }
+        })
+            ->orderBy('date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return RecuResource::collection($recus);
     }
 
     protected function identifiant()

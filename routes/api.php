@@ -60,6 +60,7 @@ Route::prefix('partenaire/me')->group(function () {
     Route::get('debiteurs', 'Api\PartenaireController@debiteurs');
     Route::get('rapport', 'Api\PartenaireController@rapport');
     Route::get('synthese', 'Api\PartenaireController@synthese');
+    Route::get('recus', 'Api\PartenaireController@recus');
 });
 
 Route::prefix('agent/me')->group(function () {
@@ -67,6 +68,7 @@ Route::prefix('agent/me')->group(function () {
     Route::get('debiteurs', 'Api\AgentController@debiteurs');
     Route::get('dettes', 'Api\AgentController@dettes');
     Route::get('synthese', 'Api\AgentController@synthese');
+    Route::get('recus', 'Api\AgentController@recus');
 });
 
 /*

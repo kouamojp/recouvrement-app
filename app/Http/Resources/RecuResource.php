@@ -19,6 +19,8 @@ class RecuResource extends JsonResource
             'mode'          => $this->mode ?: null,
             'date'          => $this->date ?: null,
             'dette_id'      => $this->dette_id ? (string) $this->dette_id : null,
+            // Utile au partenaire et à l'agent, qui voient plusieurs débiteurs.
+            'debiteur_id'   => $this->debiteur_id ? (string) $this->debiteur_id : null,
             'partenaire_id' => $this->partenaire_id ? (string) $this->partenaire_id : null,
             // Renseigné uniquement pour les reçus issus d'un paiement en ligne.
             'paiement_id'   => $this->paiement_id ? (string) $this->paiement_id : null,

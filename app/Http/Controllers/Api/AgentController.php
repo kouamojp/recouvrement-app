@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AgentResource;
 use App\Http\Resources\DebiteurResource;
 use App\Http\Resources\DetteResource;
+use App\Http\Resources\RecuResource;
 use App\Models\Debiteur;
 use App\Models\Dette;
+use App\Models\Recu;
 use App\Support\Montants;
 
 /**
@@ -59,6 +61,25 @@ class AgentController extends Controller
     }
 
     /**
+     * GET /api/agent/me/recus
+     *
+     * Versements de tous les débiteurs suivis, du plus récent au plus ancien.
+     */
+    public function recus()
+    {
+        $ids = $this->idsDebiteursSuivis();
+
+        $recus = empty($ids)
+            ? collect()
+            : Recu::whereIn('debiteur_id', $ids)
+                ->orderBy('date', 'desc')
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+        return RecuResource::collection($recus);
+    }
+
+    /**
      * Débiteurs assignés à l'agent connecté.
      */
     protected function debiteursSuivis()
@@ -71,16 +92,24 @@ class AgentController extends Controller
      */
     protected function dettesSuivies()
     {
-        $ids = $this->debiteursSuivis()
-            ->map(function ($debiteur) {
-                return (string) $debiteur->_id;
-            })
-            ->all();
+        $ids = $this->idsDebiteursSuivis();
 
         if (empty($ids)) {
             return collect();
         }
 
         return Dette::whereIn('debiteur_id', $ids)->get();
+    }
+
+    /**
+     * Identifiants des débiteurs suivis, en chaînes.
+     */
+    protected function idsDebiteursSuivis()
+    {
+        return $this->debiteursSuivis()
+            ->map(function ($debiteur) {
+                return (string) $debiteur->_id;
+            })
+            ->all();
     }
 }
